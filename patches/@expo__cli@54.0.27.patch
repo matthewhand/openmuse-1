@@ -1,0 +1,33 @@
+diff --git a/build/src/utils/npm.js b/build/src/utils/npm.js
+index 3b13756da35effb57a4364a176dbb59d8211ee3a..f940a3c1e943cef521facbc6e7dcb322942c5a30 100644
+--- a/build/src/utils/npm.js
++++ b/build/src/utils/npm.js
+@@ -184,12 +184,22 @@ async function extractNpmTarballAsync(stream, props) {
+     transformStream.on('data', (chunk)=>{
+         hash.update(chunk);
+     });
+-    await pipeline(stream, transformStream, (0, _tar().extract)({
+-        cwd,
+-        filter,
+-        onentry: (0, _createFileTransform.createEntryResolver)(name),
+-        strip: strip ?? 1
+-    }, fileList));
++    const { promises: fs, createWriteStream } = _fs().default;
++    const { join } = require('node:path');
++    const work = await fs.mkdtemp(join(require('node:os').tmpdir(), 'expo-npm-tar-'));
++    try {
++        const file = join(work, 'package.tgz');
++        await pipeline(stream, transformStream, createWriteStream(file, { flags: 'wx', mode: 0o600 }));
++        await (0, _tar().extract)({
++            file,
++            cwd,
++            filter,
++            onEntry: (0, _createFileTransform.createEntryResolver)(name),
++            strip: strip ?? 1
++        }, fileList);
++    } finally {
++        await fs.rm(work, { recursive: true, force: true });
++    }
+     return hash.digest('hex');
+ }
+ 
